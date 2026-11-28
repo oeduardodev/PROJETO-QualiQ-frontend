@@ -20,6 +20,7 @@ import { UserManagementService } from './data-access/user-management.service';
 
 const ALL_MODULES = [
   'dashboard',
+  'custom_dashboards',
   'strategy',
   'indicators',
   'processes',
@@ -110,6 +111,13 @@ export class UsersComponent {
       label: 'Painel',
       description: 'Página inicial com indicadores, agenda e comunicados da empresa.',
       icon: 'LayoutDashboard',
+      tone: 'blue',
+    },
+    {
+      key: 'custom_dashboards',
+      label: 'Métricas',
+      description: 'Painéis pessoais com dados dos módulos permitidos.',
+      icon: 'ChartLine',
       tone: 'blue',
     },
     {
@@ -216,6 +224,10 @@ export class UsersComponent {
     dashboard: {
       icon: 'ChartLine',
       description: 'Permite publicar comunicados e editar a identidade organizacional.',
+    },
+    metricas: {
+      icon: 'ChartLine',
+      description: 'Permite criar e editar os próprios painéis de métricas.',
     },
     valor: { icon: 'Grid3X3', description: 'Permite criar e modificar a matriz de valor.' },
     dimensoes: { icon: 'ChartLine', description: 'Permite gerenciar dimensões estratégicas.' },
@@ -779,10 +791,10 @@ export class UsersComponent {
   }
 
   private defaultModules(role: UserRole): string[] {
-    if (role === 'visualizador') return ['dashboard', 'education'];
+    if (role === 'visualizador') return ['dashboard', 'education', 'custom_dashboards'];
     const available = ALL_MODULES.filter(
       (module) =>
-        !['helpdesk', 'surveys', 'form_builder'].includes(module) ||
+        !['helpdesk', 'surveys', 'form_builder', 'custom_dashboards'].includes(module) ||
         this.auth.enabledAdditionalModules().includes(module),
     );
     if (role === 'admin') return available;
@@ -816,7 +828,9 @@ export class UsersComponent {
             ].includes(page.key),
         )
         .map((page) => page.key);
-    if (role === 'operador') return ['incidentes/realizacao', 'incidentes/painel', 'helpdesk'];
+    const metrics = enabledModules.includes('custom_dashboards') ? ['metricas'] : [];
+    if (role === 'operador')
+      return ['incidentes/realizacao', 'incidentes/painel', 'helpdesk', ...metrics];
     if (role === 'analista')
       return [
         'indicadores/alimentacao',
@@ -824,8 +838,9 @@ export class UsersComponent {
         'incidentes/painel',
         'helpdesk',
         'planos-acao',
+        ...metrics,
       ];
-    return [];
+    return metrics;
   }
 
   private resetSelfForm(): void {

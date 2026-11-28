@@ -366,6 +366,7 @@ export const NAV_GROUPS: NavGroup[] = [
 export const ROUTE_SUBTITLES: Record<string, string> = {
   implantacao: 'Estabelecimentos, planos e módulos',
   dashboard: 'Indicadores, ações e informações da empresa',
+  metricas: 'Painéis personalizados com dados dos módulos disponíveis para você',
   usuarios: 'Perfis, responsabilidades e módulos de acesso',
   perfil: 'Seus dados pessoais e preferências',
   valor: 'Avaliação estratégica de processos',

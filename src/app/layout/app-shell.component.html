@@ -199,9 +199,13 @@
     <main
       id="conteudo-principal"
       tabindex="-1"
-      class="flex-1 overflow-y-auto bg-slate-100 p-4 lg:p-8"
+      [class]="
+        route() === 'metricas'
+          ? 'flex-1 overflow-y-auto bg-slate-100 p-0'
+          : 'flex-1 overflow-y-auto bg-slate-100 p-4 lg:p-8'
+      "
     >
-      <div class="mx-auto max-w-7xl"><router-outlet /></div>
+      <div [class]="route() === 'metricas' ? 'w-full' : 'mx-auto max-w-7xl'"><router-outlet /></div>
     </main>
   </div>
 </div>
@@ -256,6 +260,23 @@
           <span>Painel</span>
         }
       </a>
+      @if (auth.hasModuleAccess('custom_dashboards')) {
+        <a
+          routerLink="/metricas"
+          routerLinkActive="bg-slate-800 text-white shadow-sm"
+          ariaCurrentWhenActive="page"
+          aria-label="Métricas"
+          (click)="closeMobileMenu(false)"
+          class="mb-2 flex w-full items-center rounded-lg px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/50 hover:text-slate-100"
+          [class.justify-center]="collapsed() && !mobile"
+          [class.gap-3]="!collapsed() || mobile"
+        >
+          <span appIcon="ChartLine" class="h-5 w-5 shrink-0"></span>
+          @if (!collapsed() || mobile) {
+            <span>Métricas</span>
+          }
+        </a>
+      }
     }
     <div class="space-y-1">
       @for (group of groups(); track group.id) {

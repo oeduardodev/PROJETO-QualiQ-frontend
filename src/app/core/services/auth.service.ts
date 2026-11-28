@@ -12,6 +12,7 @@ const DEFAULT_MODULES: Record<AppRole, string[]> = {
   implantacao: ['implantation'],
   admin: [
     'dashboard',
+    'custom_dashboards',
     'strategy',
     'indicators',
     'processes',
@@ -29,6 +30,7 @@ const DEFAULT_MODULES: Record<AppRole, string[]> = {
   ],
   gestor: [
     'dashboard',
+    'custom_dashboards',
     'strategy',
     'indicators',
     'processes',
@@ -44,6 +46,7 @@ const DEFAULT_MODULES: Record<AppRole, string[]> = {
   ],
   operador: [
     'dashboard',
+    'custom_dashboards',
     'strategy',
     'indicators',
     'processes',
@@ -57,6 +60,7 @@ const DEFAULT_MODULES: Record<AppRole, string[]> = {
   ],
   analista: [
     'dashboard',
+    'custom_dashboards',
     'strategy',
     'indicators',
     'processes',
@@ -70,6 +74,7 @@ const DEFAULT_MODULES: Record<AppRole, string[]> = {
   ],
   auditor: [
     'dashboard',
+    'custom_dashboards',
     'audits',
     'strategy',
     'indicators',
@@ -82,7 +87,7 @@ const DEFAULT_MODULES: Record<AppRole, string[]> = {
     'action_plans',
     'education',
   ],
-  visualizador: ['dashboard', 'education'],
+  visualizador: ['dashboard', 'custom_dashboards', 'education'],
 };
 
 const RESOURCE_MODULE: Record<string, string> = {

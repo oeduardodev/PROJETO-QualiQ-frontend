@@ -6,6 +6,7 @@ import type {
   AuditTemplate,
 } from '@features/audits/audit.models';
 import type { DocumentContent } from './document-content';
+import type { MetricsDashboard } from '@features/metrics/metrics.models';
 import type {
   BuiltForm,
   BuiltFormResponse,
@@ -49,6 +50,7 @@ export interface AppDatabase {
     Tables: {
       system_settings: TableDefinition<SystemSettings>;
       dashboard_posts: TableDefinition<DashboardPost>;
+      metrics_dashboards: TableDefinition<MetricsDashboard>;
       strategic_identity: TableDefinition<DashboardIdentity>;
       establishments: TableDefinition<Establishment>;
       establishment_modules: TableDefinition<EstablishmentModule>;

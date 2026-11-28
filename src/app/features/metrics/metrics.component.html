@@ -1,0 +1,790 @@
+<section
+  class="metrics-page"
+  [class.presentation]="presentation()"
+  [class.edit-mode]="editing()"
+  [class.has-editor]="!!editor()"
+>
+  @if (loading()) {
+    <div class="state">Carregando seus painéis…</div>
+  } @else if (error()) {
+    <div class="state error" role="alert">
+      {{ error() }} <button type="button" (click)="load()">Tentar novamente</button>
+    </div>
+  } @else {
+    <nav class="report-tabs" aria-label="Painéis de Métricas">
+      <div class="tab-list">
+        <div class="dashboard-tabs" role="tablist" aria-label="Painéis">
+          @for (dashboard of dashboards(); track dashboard.id; let index = $index) {
+            <button
+              type="button"
+              role="tab"
+              class="report-tab"
+              [class.active]="dashboard.id === selectedId()"
+              [attr.aria-selected]="dashboard.id === selectedId()"
+              [attr.tabindex]="dashboard.id === selectedId() ? 0 : -1"
+              (click)="select(dashboard.id)"
+              (keydown)="onTabKeyDown($event, index)"
+            >
+              <span>{{ dashboard.title }}</span
+              ><small>{{ dashboard.widgets.length }}</small>
+            </button>
+          }
+        </div>
+        @if (canCustomize() && !presentation()) {
+          <button
+            #addDashboardButton
+            type="button"
+            class="add-dashboard-button"
+            aria-label="Criar nova página de métricas"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="createOpen()"
+            title="Criar nova página"
+            (click)="openCreate()"
+          >
+            +
+          </button>
+        }
+      </div>
+      <div class="report-actions">
+        <button class="btn subtle" type="button" (click)="refresh()">↻ Atualizar</button>
+        @if (canCustomize() && selectedId()) {
+          <button
+            class="btn"
+            [class.primary]="editing()"
+            [class.secondary]="!editing()"
+            type="button"
+            (click)="toggleEditing()"
+          >
+            {{ editing() ? '✓ Concluir edição' : '✎ Editar painel' }}
+          </button>
+        }
+        <button class="btn secondary" type="button" (click)="togglePresentation()">
+          {{ presentation() ? '↙ Sair da tela cheia' : '⛶ Tela cheia' }}
+        </button>
+      </div>
+    </nav>
+
+    <main class="canvas" role="tabpanel">
+      @if (selectedId()) {
+        <div class="canvas-toolbar">
+          <div class="report-title">
+            <p class="eyebrow">PAINEL DE DADOS</p>
+            @if (editing()) {
+              <label class="sr-only" for="dashboard-title">Nome do painel</label>
+              <input
+                id="dashboard-title"
+                type="text"
+                maxlength="100"
+                [ngModel]="title()"
+                (ngModelChange)="title.set($event); markDirty()"
+              />
+            } @else {
+              <h2>{{ title() }}</h2>
+            }
+            <p>{{ displayWidgets().length }} visualizações · Dados conforme suas permissões</p>
+          </div>
+          @if (editing() && canCustomize()) {
+            <div class="toolbar-actions">
+              <button class="btn subtle" type="button" (click)="removeDashboard()">Excluir</button>
+              <button
+                class="btn primary"
+                type="button"
+                (click)="save()"
+                [disabled]="!dirty() || saving() || title().trim().length < 2"
+              >
+                {{ saving() ? 'Salvando…' : dirty() ? 'Salvar painel' : 'Salvo' }}
+              </button>
+            </div>
+          }
+        </div>
+
+        <div class="filters-toolbar">
+          <button
+            class="filter-toggle"
+            type="button"
+            (click)="filtersOpen.set(!filtersOpen())"
+            [attr.aria-expanded]="filtersOpen()"
+          >
+            ☷ Filtros do painel
+            @if (hasActiveFilters()) {
+              <span class="active-dot"></span>
+            }
+          </button>
+          <span>Os filtros se aplicam a todos os blocos.</span>
+        </div>
+        @if (filtersOpen()) {
+          <div class="filters">
+            <div class="filter-field">
+              <label for="metrics-from">De</label
+              ><input
+                id="metrics-from"
+                type="date"
+                [ngModel]="fromDate()"
+                (ngModelChange)="fromDate.set($event)"
+              />
+            </div>
+            <div class="filter-field">
+              <label for="metrics-to">Até</label
+              ><input
+                id="metrics-to"
+                type="date"
+                [ngModel]="toDate()"
+                (ngModelChange)="toDate.set($event)"
+              />
+            </div>
+            <div class="filter-field process-field">
+              <label for="metrics-process">Processo</label
+              ><select
+                id="metrics-process"
+                [ngModel]="globalProcess()"
+                (ngModelChange)="globalProcess.set($event)"
+              >
+                <option value="">Todos os processos</option>
+                @for (process of processOptions(); track process.id) {
+                  <option [value]="process.id">{{ process.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="metrics-source">Fonte de dados</label>
+              <select
+                id="metrics-source"
+                [ngModel]="globalSource()"
+                (ngModelChange)="setGlobalSource($event)"
+              >
+                <option value="">Todas as fontes</option>
+                @for (source of sourceOptions(); track source.id) {
+                  <option [value]="source.id">{{ source.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="metrics-status">Situação</label>
+              <select
+                id="metrics-status"
+                [ngModel]="globalStatus()"
+                (ngModelChange)="globalStatus.set($event)"
+                [disabled]="!globalSource() || !statusOptions().length"
+              >
+                <option value="">
+                  {{ globalSource() ? 'Todas as situações' : 'Selecione a fonte' }}
+                </option>
+                @for (status of statusOptions(); track status) {
+                  <option [value]="status">{{ status }}</option>
+                }
+              </select>
+            </div>
+            <div class="filter-field record-field">
+              <label for="metrics-record">Registro</label>
+              <input
+                id="metrics-record"
+                type="search"
+                placeholder="Buscar pelo nome"
+                [ngModel]="globalRecordQuery()"
+                (ngModelChange)="globalRecordQuery.set($event)"
+              />
+            </div>
+            <div class="filter-actions">
+              @if (fromDate()) {
+                <button
+                  class="filter-chip"
+                  type="button"
+                  [attr.aria-label]="'Remover filtro De: ' + formatFilterDate(fromDate())"
+                  (click)="fromDate.set('')"
+                >
+                  De: {{ formatFilterDate(fromDate()) }} <span aria-hidden="true">×</span>
+                </button>
+              }
+              @if (toDate()) {
+                <button
+                  class="filter-chip"
+                  type="button"
+                  [attr.aria-label]="'Remover filtro Até: ' + formatFilterDate(toDate())"
+                  (click)="toDate.set('')"
+                >
+                  Até: {{ formatFilterDate(toDate()) }} <span aria-hidden="true">×</span>
+                </button>
+              }
+              @if (globalProcess()) {
+                <button
+                  class="filter-chip"
+                  type="button"
+                  [attr.aria-label]="'Remover filtro Processo: ' + processLabel(globalProcess())"
+                  (click)="globalProcess.set('')"
+                >
+                  Processo: {{ processLabel(globalProcess()) }} <span aria-hidden="true">×</span>
+                </button>
+              }
+              @if (globalSource()) {
+                <button
+                  class="filter-chip"
+                  type="button"
+                  [attr.aria-label]="'Remover filtro Fonte: ' + sourceLabel(globalSource())"
+                  (click)="setGlobalSource('')"
+                >
+                  Fonte: {{ sourceLabel(globalSource()) }} <span aria-hidden="true">×</span>
+                </button>
+              }
+              @if (globalStatus()) {
+                <button
+                  class="filter-chip"
+                  type="button"
+                  [attr.aria-label]="'Remover filtro Situação: ' + globalStatus()"
+                  (click)="globalStatus.set('')"
+                >
+                  Situação: {{ globalStatus() }} <span aria-hidden="true">×</span>
+                </button>
+              }
+              @if (globalRecordQuery().trim()) {
+                <button
+                  class="filter-chip"
+                  type="button"
+                  [attr.aria-label]="'Remover filtro Registro: ' + globalRecordQuery().trim()"
+                  (click)="globalRecordQuery.set('')"
+                >
+                  Registro: {{ globalRecordQuery().trim() }} <span aria-hidden="true">×</span>
+                </button>
+              }
+              <button
+                class="btn subtle clear-filter"
+                type="button"
+                [disabled]="!hasActiveFilters()"
+                (click)="clearFilters()"
+              >
+                Limpar filtros
+              </button>
+            </div>
+          </div>
+        }
+
+        <div class="canvas-heading">
+          <div>
+            <h2>Visão geral</h2>
+            @if (editing()) {
+              <p>
+                Arraste os blocos para ordenar. Puxe o canto inferior direito para redimensionar.
+              </p>
+            }
+          </div>
+          @if (editing() && canCustomize()) {
+            <button
+              class="btn primary"
+              type="button"
+              (click)="openEditor()"
+              [disabled]="!allowedSources().length || widgets().length >= 40"
+            >
+              + Adicionar bloco
+            </button>
+          }
+        </div>
+
+        @if (!allowedSources().length) {
+          <div class="state">
+            Nenhuma fonte de dados está disponível para seu perfil. Solicite acesso aos módulos
+            necessários.
+          </div>
+        } @else if (!displayWidgets().length) {
+          <div class="empty">
+            <div class="empty-mark">▦</div>
+            <h3>Seu painel começa aqui</h3>
+            <p>
+              {{
+                canCustomize()
+                  ? 'Adicione um card, gráfico ou tabela para visualizar dados dos seus módulos.'
+                  : 'Você tem acesso de leitura. Solicite permissão para editar a página Métricas.'
+              }}
+            </p>
+            @if (canCustomize()) {
+              <button class="btn primary" type="button" (click)="openEditor()">
+                Adicionar primeiro bloco
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="widget-grid" [class.grid-editing]="editing()" (drop)="drop($event)">
+            @for (widget of displayWidgets(); track widget.id; let index = $index) {
+              @let summary =
+                widget.sources.map(sourceLabel).join(' + ') + ' · ' + measureLabels[widget.measure];
+              <article
+                class="widget"
+                [class.preview-widget]="editor()?.id === widget.id"
+                [class.dragged-widget]="draggedWidget() === widget.id"
+                [class.resizing-widget]="resizingWidget() === widget.id"
+                [class.drop-before]="dropTarget()?.id === widget.id && !dropTarget()?.after"
+                [class.drop-after]="dropTarget()?.id === widget.id && dropTarget()?.after"
+                [style.grid-column]="'span ' + widgetColumns(widget)"
+                [style.grid-row]="'span ' + widgetRows(widget)"
+                (dragover)="dragOver($event, widget.id)"
+              >
+                <header
+                  class="widget-header"
+                  [draggable]="editing() && isEditing(widget.id)"
+                  (dragstart)="dragStart($event, widget.id)"
+                  (dragend)="dragEnd()"
+                >
+                  <div class="widget-label">
+                    @if (editing()) {
+                      <span class="drag-handle" aria-hidden="true">⋮⋮</span>
+                      <span class="position-badge">{{ index + 1 }}</span>
+                    }
+                    <div>
+                      <h3>{{ widget.title || 'Novo bloco' }}</h3>
+                      <div class="widget-summary" appOverflowMarquee [title]="summary">
+                        <div class="widget-summary-track">
+                          <span class="widget-summary-copy"
+                            ><span class="widget-summary-text">{{ summary }}</span></span
+                          >
+                          <span class="widget-summary-copy" aria-hidden="true">{{ summary }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  @if (editing() && canCustomize()) {
+                    <div class="widget-actions">
+                      <button
+                        type="button"
+                        title="Mover para antes"
+                        [disabled]="index === 0 || !isEditing(widget.id)"
+                        (click)="moveWidget(widget.id, -1)"
+                      >
+                        ←
+                      </button>
+                      <button
+                        type="button"
+                        title="Mover para depois"
+                        [disabled]="index === displayWidgets().length - 1 || !isEditing(widget.id)"
+                        (click)="moveWidget(widget.id, 1)"
+                      >
+                        →
+                      </button>
+                      <button type="button" title="Editar bloco" (click)="openEditor(widget)">
+                        Editar
+                      </button>
+                      <button type="button" title="Remover bloco" (click)="removeWidget(widget.id)">
+                        ×
+                      </button>
+                    </div>
+                  }
+                </header>
+                @if (widgetError(widget); as sourceError) {
+                  <p class="widget-error" role="alert">
+                    {{ sourceError }}
+                    <button type="button" (click)="refresh()">Tentar novamente</button>
+                  </p>
+                }
+                @if (widgetLoading(widget)) {
+                  <div class="widget-state">Carregando dados…</div>
+                } @else if (!rowsFor(widget).length) {
+                  <div class="widget-state">
+                    Nenhum dado no período ou nos filtros selecionados.
+                  </div>
+                } @else {
+                  @switch (widget.view) {
+                    @case ('card') {
+                      <div class="metric-card">
+                        <strong>{{ format(totalFor(widget)) }}</strong>
+                        <span>{{
+                          widget.measure === 'count'
+                            ? 'registros'
+                            : measureLabels[widget.measure] +
+                              (widget.aggregation === 'average' ? ' · média' : ' · soma')
+                        }}</span>
+                        <small>{{ countFor(widget) }} registros considerados</small>
+                      </div>
+                    }
+                    @case ('bar') {
+                      <div class="bar-list">
+                        @for (
+                          bucket of chartBuckets(widget, 12);
+                          track bucket.key;
+                          let colorIndex = $index
+                        ) {
+                          <div class="bar-row">
+                            <div class="bar-caption">
+                              <span [title]="bucket.label">{{ bucket.label }}</span
+                              ><b>{{ format(bucket.value) }}</b>
+                            </div>
+                            <div class="bar-track">
+                              <span
+                                [style.width.%]="(100 * bucket.value) / maxFor(widget)"
+                                [style.background]="color(colorIndex)"
+                              ></span>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    }
+                    @case ('line') {
+                      <div class="line-chart">
+                        <svg
+                          viewBox="0 0 600 200"
+                          role="img"
+                          [attr.aria-label]="widget.title + ': gráfico de linha'"
+                          preserveAspectRatio="none"
+                        >
+                          <line x1="24" y1="174" x2="576" y2="174" stroke="#cbd5e1" />
+                          <line x1="24" y1="102" x2="576" y2="102" stroke="#e2e8f0" />
+                          <line x1="24" y1="30" x2="576" y2="30" stroke="#e2e8f0" />
+                          <polyline
+                            [attr.points]="linePoints(widget)"
+                            fill="none"
+                            stroke="#2563eb"
+                            stroke-width="3"
+                            stroke-linejoin="round"
+                            stroke-linecap="round"
+                          />
+                        </svg>
+                        <div class="line-labels">
+                          @for (bucket of chartBuckets(widget, 24); track bucket.key) {
+                            <span [title]="bucket.label + ': ' + format(bucket.value)"
+                              >{{ bucket.label }}<b>{{ format(bucket.value) }}</b></span
+                            >
+                          }
+                        </div>
+                      </div>
+                    }
+                    @case ('donut') {
+                      <div class="donut-layout">
+                        <div class="donut" [style.background]="donutBackground(widget)">
+                          <div>{{ format(totalFor(widget)) }}</div>
+                        </div>
+                        <ul>
+                          @for (
+                            bucket of donutBuckets(widget);
+                            track bucket.key;
+                            let colorIndex = $index
+                          ) {
+                            <li>
+                              <span class="legend-dot" [style.background]="color(colorIndex)"></span
+                              ><span>{{ bucket.label }}</span
+                              ><b>{{ format(bucket.value) }}</b>
+                            </li>
+                          }
+                        </ul>
+                      </div>
+                    }
+                    @case ('table') {
+                      <div class="table-wrap">
+                        @if (widget.groupBy === 'none') {
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>Data</th>
+                                <th>Fonte</th>
+                                <th>Registro</th>
+                                <th>Situação</th>
+                                <th>Processo</th>
+                                <th class="number">{{ measureLabels[widget.measure] }}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              @for (row of tableRows(widget); track row.source + row.id) {
+                                <tr>
+                                  <td>{{ row.date.slice(0, 10) }}</td>
+                                  <td>{{ sourceLabel(row.source) }}</td>
+                                  <td>{{ row.title }}</td>
+                                  <td>{{ row.status }}</td>
+                                  <td>{{ processLabel(row.processId) }}</td>
+                                  <td class="number">
+                                    {{
+                                      metricValue(row, widget.measure) === null
+                                        ? '—'
+                                        : format(metricValue(row, widget.measure)!)
+                                    }}
+                                  </td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                          @if (rowsFor(widget).length > 100) {
+                            <p class="table-note">
+                              Mostrando os primeiros 100 de
+                              {{ rowsFor(widget).length }} registros.
+                            </p>
+                          }
+                        } @else {
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>{{ groupLabels[widget.groupBy] }}</th>
+                                <th class="number">{{ measureLabels[widget.measure] }}</th>
+                                <th class="number">Registros</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              @for (bucket of bucketsFor(widget); track bucket.key) {
+                                <tr>
+                                  <td>{{ bucket.label }}</td>
+                                  <td class="number">{{ format(bucket.value) }}</td>
+                                  <td class="number">{{ bucket.count }}</td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        }
+                      </div>
+                    }
+                  }
+                }
+                @if (editing() && canCustomize()) {
+                  @if (resizingWidget() === widget.id) {
+                    <span class="size-indicator"
+                      >{{ widgetColumns(widget) }}/12 · {{ widgetRows(widget) }} níveis</span
+                    >
+                  }
+                  <button
+                    class="resize-handle"
+                    type="button"
+                    [attr.aria-label]="'Redimensionar ' + widget.title"
+                    title="Puxe para alterar largura e altura"
+                    (pointerdown)="startResize($event, widget)"
+                  ></button>
+                }
+              </article>
+            }
+          </div>
+        }
+      } @else {
+        <div class="empty no-panel">
+          <div class="empty-mark">▦</div>
+          <h2>{{ canCustomize() ? 'Crie seu primeiro painel' : 'Nenhum painel disponível' }}</h2>
+          <p>
+            {{
+              canCustomize()
+                ? 'Clique no botão + ao lado das abas para criar sua primeira página.'
+                : 'Solicite permissão para editar a página Métricas e criar seu painel.'
+            }}
+          </p>
+        </div>
+      }
+    </main>
+  }
+</section>
+
+@if (createOpen()) {
+  <button
+    type="button"
+    class="create-backdrop"
+    aria-label="Fechar criação de página"
+    (click)="closeCreate()"
+  ></button>
+  <aside
+    #createDrawer
+    class="create-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="create-dashboard-title"
+    tabindex="-1"
+    (keydown)="onCreateDrawerTab($event)"
+  >
+    <div class="editor-heading">
+      <div>
+        <p class="eyebrow">MÉTRICAS</p>
+        <h2 id="create-dashboard-title">Nova página</h2>
+        <p>Crie uma página para organizar suas visualizações.</p>
+      </div>
+      <button type="button" aria-label="Fechar" [disabled]="creating()" (click)="closeCreate()">
+        ×
+      </button>
+    </div>
+    <form class="create-drawer-form" (ngSubmit)="create()">
+      <div class="editor-body">
+        <label class="field" for="new-dashboard">Nome da página</label>
+        <input
+          #newDashboardInput
+          id="new-dashboard"
+          name="newDashboard"
+          type="text"
+          maxlength="100"
+          minlength="2"
+          placeholder="Ex.: Indicadores mensais"
+          [ngModel]="newTitle()"
+          (ngModelChange)="newTitle.set($event)"
+          required
+        />
+      </div>
+      <div class="editor-footer">
+        <button class="btn secondary" type="button" [disabled]="creating()" (click)="closeCreate()">
+          Cancelar
+        </button>
+        <button
+          class="btn primary"
+          type="submit"
+          [disabled]="creating() || newTitle().trim().length < 2"
+        >
+          {{ creating() ? 'Criando…' : 'Criar página' }}
+        </button>
+      </div>
+    </form>
+  </aside>
+}
+
+@if (editor(); as draft) {
+  <aside class="editor" role="complementary" aria-labelledby="editor-title">
+    <div class="editor-heading">
+      <div>
+        <p class="eyebrow">CONFIGURAÇÃO</p>
+        <h2 id="editor-title">{{ isEditing(draft.id) ? 'Editar bloco' : 'Novo bloco' }}</h2>
+        <p>As alterações aparecem no painel enquanto você configura.</p>
+      </div>
+      <button type="button" aria-label="Fechar" (click)="editor.set(null)">×</button>
+    </div>
+    <div class="editor-body">
+      <label class="field"
+        >Título<input
+          type="text"
+          maxlength="100"
+          placeholder="Ex.: Incidentes por mês"
+          [ngModel]="draft.title"
+          (ngModelChange)="patchEditor({ title: $event })"
+      /></label>
+      <fieldset>
+        <legend>Fontes de dados</legend>
+        <p>Selecione uma ou mais fontes. Ao cruzar fontes, use a quantidade de registros.</p>
+        <div class="source-options">
+          @for (source of allowedSources(); track source.id) {
+            <label
+              ><input
+                type="checkbox"
+                [checked]="draft.sources.includes(source.id)"
+                (change)="toggleSource(source.id)"
+              />{{ source.label }}</label
+            >
+          }
+        </div>
+      </fieldset>
+      @if (editorRecords().length) {
+        <fieldset>
+          <legend>Registros específicos</legend>
+          <p>Opcional. Sem seleção, todos os registros das fontes serão considerados.</p>
+          <input
+            type="search"
+            placeholder="Buscar pelo nome"
+            [ngModel]="recordSearch()"
+            (ngModelChange)="recordSearch.set($event)"
+          />
+          <div class="source-options" style="max-height: 180px; overflow: auto; margin-top: 0.6rem">
+            @for (record of shownEditorRecords(); track record.id) {
+              <label [title]="record.title"
+                ><input
+                  type="checkbox"
+                  [checked]="draft.recordIds.includes(record.id)"
+                  (change)="toggleRecord(record.id)"
+                />{{ record.title }}</label
+              >
+            }
+          </div>
+          @if (editorRecords().length > shownEditorRecords().length) {
+            <p style="margin-top: 0.5rem">Busque pelo nome para ver mais opções.</p>
+          }
+        </fieldset>
+      }
+      <div class="field-pair">
+        <label class="field"
+          >Visualização<select
+            [ngModel]="draft.view"
+            (ngModelChange)="patchEditor({ view: $event })"
+          >
+            @for (view of views; track view.id) {
+              <option [value]="view.id">{{ view.label }}</option>
+            }
+          </select></label
+        >
+        <label class="field"
+          >Largura inicial<select [ngModel]="draft.width" (ngModelChange)="setEditorWidth($event)">
+            <option [value]="1">Compacto</option>
+            <option [value]="2">Médio</option>
+            <option [value]="3">Largo</option>
+          </select></label
+        >
+      </div>
+      <label class="field"
+        >Altura do bloco
+        <input
+          type="range"
+          min="4"
+          max="18"
+          step="1"
+          [ngModel]="widgetRows(draft)"
+          (ngModelChange)="setEditorRows($event)"
+        />
+        <span>{{ widgetRows(draft) }} níveis · também é possível puxar o canto do bloco</span>
+      </label>
+      <div class="field-pair">
+        <label class="field"
+          >Métrica<select
+            [ngModel]="draft.measure"
+            (ngModelChange)="patchEditor({ measure: $event })"
+          >
+            @for (measure of editorMeasures(); track measure) {
+              <option [value]="measure">{{ measureLabels[measure] }}</option>
+            }
+          </select></label
+        >
+        @if (draft.measure !== 'count') {
+          <label class="field"
+            >Cálculo<select
+              [ngModel]="draft.aggregation"
+              (ngModelChange)="patchEditor({ aggregation: $event })"
+            >
+              <option value="sum">Soma</option>
+              <option value="average">Média</option>
+            </select></label
+          >
+        }
+      </div>
+      @if (draft.view !== 'card') {
+        <label class="field"
+          >Agrupar por<select
+            [ngModel]="draft.groupBy"
+            (ngModelChange)="patchEditor({ groupBy: $event })"
+          >
+            @for (group of groups; track group.id) {
+              @if (group.id !== 'none' || draft.view === 'table') {
+                <option [value]="group.id">{{ group.label }}</option>
+              }
+            }
+          </select></label
+        >
+      }
+      <div class="field-pair">
+        <label class="field"
+          >Processo<select
+            [ngModel]="draft.processId"
+            (ngModelChange)="patchEditor({ processId: $event })"
+          >
+            <option value="">Todos</option>
+            @for (process of processOptions(); track process.id) {
+              <option [value]="process.id">{{ process.label }}</option>
+            }
+          </select></label
+        >
+        <label class="field"
+          >Situação<select
+            [ngModel]="draft.status"
+            (ngModelChange)="patchEditor({ status: $event })"
+          >
+            <option value="">Todas</option>
+            @for (status of editorStatuses(); track status) {
+              <option [value]="status">{{ status }}</option>
+            }
+          </select></label
+        >
+      </div>
+      @if (loadingSources().length) {
+        <p class="editor-note">Carregando opções das fontes…</p>
+      }
+    </div>
+    <div class="editor-footer">
+      <button class="btn secondary" type="button" (click)="editor.set(null)">Cancelar</button>
+      <button
+        class="btn primary"
+        type="button"
+        [disabled]="!canCustomize() || !draft.title.trim() || !draft.sources.length"
+        (click)="applyEditor()"
+      >
+        Aplicar bloco
+      </button>
+    </div>
+  </aside>
+}

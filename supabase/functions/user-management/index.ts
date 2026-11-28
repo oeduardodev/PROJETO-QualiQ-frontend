@@ -19,6 +19,7 @@ const admin = createClient(supabaseUrl, serviceKey);
 const roles = new Set(['admin', 'gestor', 'operador', 'analista', 'auditor', 'visualizador']);
 const modules = new Set([
   'dashboard',
+  'custom_dashboards',
   'strategy',
   'indicators',
   'processes',
@@ -36,12 +37,14 @@ const modules = new Set([
 ]);
 const baseModules = new Set(
   [...modules].filter(
-    (module) => !['helpdesk', 'surveys', 'form_builder', 'education'].includes(module),
+    (module) =>
+      !['helpdesk', 'surveys', 'form_builder', 'education', 'custom_dashboards'].includes(module),
   ),
 );
 const inactiveBan = '876000h';
 const pageModules: Record<string, string> = {
   dashboard: 'dashboard',
+  metricas: 'custom_dashboards',
   valor: 'strategy',
   dimensoes: 'strategy',
   'indicadores/painel': 'indicators',

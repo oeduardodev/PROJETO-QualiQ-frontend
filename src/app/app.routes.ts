@@ -17,6 +17,13 @@ export const routes: Routes = [
       import('@features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
   },
   {
+    path: 'metricas',
+    canActivate: [moduleAccessGuard],
+    data: { module: 'custom_dashboards' },
+    loadComponent: () =>
+      import('@features/metrics/metrics.component').then((m) => m.MetricsComponent),
+  },
+  {
     path: 'valor',
     canActivate: [moduleAccessGuard],
     data: { module: 'strategy' },

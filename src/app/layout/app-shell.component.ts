@@ -84,12 +84,14 @@ export class AppShellComponent implements OnDestroy {
   readonly activeLabel = computed(() =>
     this.route() === 'dashboard'
       ? 'Painel'
-      : (this.leaves().find((leaf) => leaf.route === this.route())?.label ??
-        (this.route() === 'perfil'
-          ? 'Meu perfil'
-          : this.route() === 'avisos'
-            ? 'Notificações'
-            : 'Painel')),
+      : this.route() === 'metricas'
+        ? 'Métricas'
+        : (this.leaves().find((leaf) => leaf.route === this.route())?.label ??
+          (this.route() === 'perfil'
+            ? 'Meu perfil'
+            : this.route() === 'avisos'
+              ? 'Notificações'
+              : 'Painel')),
   );
   readonly subtitle = computed(() => ROUTE_SUBTITLES[this.route()] ?? '');
   readonly roleLabel = computed(() => {
