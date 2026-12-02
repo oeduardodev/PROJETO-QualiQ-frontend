@@ -1,0 +1,369 @@
+<div class="space-y-6">
+  <div class="ui-page-header">
+    <div>
+      <h2 class="ui-page-title">Planejamento Estratégico</h2>
+      <p class="ui-page-subtitle">
+        Análises SWOT, 5 Forças de Porter e PESTEL com resumos configuráveis.
+      </p>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="ui-page-loading">
+      <span appIcon="LoaderCircle" class="ui-loading-spinner"></span>
+    </div>
+  } @else if (error()) {
+    <div class="ui-page-error">
+      <p class="text-sm text-slate-500">{{ error() }}</p>
+      <button class="mt-3 text-sm underline" (click)="load()">Tentar novamente</button>
+    </div>
+  } @else {
+    @for (tool of tools; track tool.type) {
+      <section class="space-y-4" [attr.aria-label]="tool.label">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="tool-icon"><span [appIcon]="tool.icon" class="h-5 w-5"></span></span>
+            <div>
+              <h3 class="text-lg font-semibold text-slate-800">{{ tool.label }}</h3>
+              <p class="text-xs text-slate-500">
+                {{ tool.description }} · {{ analysesOf(tool.type).length }} análises
+              </p>
+            </div>
+          </div>
+          @if (canManage()) {
+            <button type="button" class="ui-button-primary" (click)="openCreate(tool.type)">
+              <span appIcon="Plus" class="h-4 w-4"></span> Nova análise
+            </button>
+          }
+        </div>
+        <div class="grid gap-4">
+          @for (analysis of analysesOf(tool.type); track analysis.id) {
+            <article class="ui-table-panel overflow-hidden">
+              <div class="p-5">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="min-w-0 flex-1">
+                    <div class="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span class="rounded-full bg-blue-50 px-2 py-1 font-semibold text-blue-700">{{
+                        statusLabel(analysis.status)
+                      }}</span>
+                      @if (analysis.period) {
+                        <span>{{ analysis.period }}</span>
+                      }
+                    </div>
+                    <h4 class="text-base font-semibold text-slate-800">{{ analysis.title }}</h4>
+                    @if (analysis.description) {
+                      <p class="mt-1 whitespace-pre-wrap text-sm text-slate-600">
+                        {{ analysis.description }}
+                      </p>
+                    }
+                    @if (analysis.type === 'porter' && (analysis.sector || analysis.scope)) {
+                      <p class="mt-1 text-xs text-slate-500">
+                        {{ analysis.sector }}{{ analysis.sector && analysis.scope ? ' · ' : ''
+                        }}{{ analysis.scope }}
+                      </p>
+                    }
+                  </div>
+                  <button
+                    type="button"
+                    class="ui-button-secondary"
+                    (click)="summaryId.set(analysis.id)"
+                  >
+                    Ver resumo
+                  </button>
+                </div>
+                <div class="summary-grid mt-4">
+                  @for (section of analysis.sections; track section.key) {
+                    <div class="summary-tile">
+                      <strong>{{ section.label }}</strong>
+                      <span>{{ entriesOf(analysis, section.key).length }} itens</span>
+                      @if (entriesOf(analysis, section.key).length) {
+                        <p>{{ previewTitles(analysis, section.key) }}</p>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+              @if (canManage()) {
+                <div class="flex justify-end gap-4 border-t border-slate-100 px-5 py-3 text-xs">
+                  <button class="ui-action-edit" (click)="openEdit(analysis)">Personalizar</button>
+                  <button class="ui-action-danger" (click)="deleteAnalysis(analysis)">
+                    Excluir análise
+                  </button>
+                </div>
+              }
+            </article>
+          } @empty {
+            <div
+              class="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center text-sm text-slate-500"
+            >
+              Nenhuma análise {{ tool.label }} cadastrada.
+            </div>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>
+
+<app-modal
+  [open]="!!summary()"
+  [title]="summary()?.title || 'Resumo da análise'"
+  width="max-w-6xl"
+  (closed)="summaryId.set(null)"
+>
+  @if (summary(); as analysis) {
+    <div class="space-y-4">
+      <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+        <span class="rounded-full bg-blue-50 px-2 py-1 font-semibold text-blue-700">{{
+          toolLabel(analysis.type)
+        }}</span>
+        <span>{{ statusLabel(analysis.status) }}</span>
+        @if (analysis.period) {
+          <span>· {{ analysis.period }}</span>
+        }
+        @if (analysis.type === 'porter' && (analysis.sector || analysis.scope)) {
+          <span
+            >· {{ analysis.sector }}{{ analysis.sector && analysis.scope ? ' · ' : ''
+            }}{{ analysis.scope }}</span
+          >
+        }
+      </div>
+      @if (analysis.description) {
+        <p class="whitespace-pre-wrap text-sm text-slate-600">{{ analysis.description }}</p>
+      }
+      <div class="mb-4 flex items-center justify-between gap-2">
+        <h5 class="text-sm font-semibold text-slate-700">
+          Resumo completo · {{ analysis.items.length }} itens
+        </h5>
+        @if (canManage()) {
+          <button class="ui-button-secondary" (click)="openEntry(analysis)">Adicionar item</button>
+        }
+      </div>
+      <div class="detail-grid">
+        @for (section of analysis.sections; track section.key) {
+          <section class="detail-section">
+            <div class="mb-2 flex items-center justify-between">
+              <h6 class="text-sm font-semibold text-slate-700">{{ section.label }}</h6>
+              @if (canManage()) {
+                <button
+                  class="ui-action-edit text-xs"
+                  (click)="openEntry(analysis, undefined, section.key)"
+                >
+                  Adicionar
+                </button>
+              }
+            </div>
+            @for (entry of entriesOf(analysis, section.key); track entry.id) {
+              <div class="entry-row">
+                <div class="min-w-0 flex-1">
+                  <strong class="block text-sm text-slate-800">{{ entry.title }}</strong>
+                  @if (entry.description) {
+                    <p class="whitespace-pre-wrap text-xs text-slate-600">
+                      {{ entry.description }}
+                    </p>
+                  }
+                  @if (analysis.type === 'pestel') {
+                    <p class="mt-1 text-xs text-slate-500">
+                      Impacto: {{ entry.impact ?? '—' }} · Probabilidade:
+                      {{ entry.probability ?? '—' }} · Relevância:
+                      {{ entry.relevance ?? '—' }}
+                    </p>
+                    @if (entry.observation) {
+                      <p class="mt-1 whitespace-pre-wrap text-xs text-slate-600">
+                        {{ entry.observation }}
+                      </p>
+                    }
+                  }
+                  @if (analysis.type === 'porter') {
+                    @if (entry.intensity) {
+                      <p class="mt-1 text-xs text-slate-500">Intensidade: {{ entry.intensity }}</p>
+                    }
+                    @if (entry.key_factors) {
+                      <p class="mt-1 whitespace-pre-wrap text-xs text-slate-600">
+                        Fatores: {{ entry.key_factors }}
+                      </p>
+                    }
+                    @if (entry.implications) {
+                      <p class="mt-1 whitespace-pre-wrap text-xs text-slate-600">
+                        Implicações: {{ entry.implications }}
+                      </p>
+                    }
+                  }
+                </div>
+                @if (canManage()) {
+                  <div class="flex shrink-0 gap-3 text-xs">
+                    <button class="ui-action-edit" (click)="openEntry(analysis, entry)">
+                      Editar
+                    </button>
+                    <button class="ui-action-danger" (click)="deleteEntry(analysis, entry)">
+                      Excluir
+                    </button>
+                  </div>
+                }
+              </div>
+            } @empty {
+              <p class="text-xs text-slate-400">Nenhum item nesta categoria.</p>
+            }
+          </section>
+        }
+      </div>
+    </div>
+  }
+</app-modal>
+
+<app-side-drawer
+  [open]="analysisOpen()"
+  [title]="editingAnalysis() ? 'Personalizar análise' : 'Nova análise ' + toolLabel(selectedType())"
+  width="max-w-2xl"
+  (closed)="analysisOpen.set(false)"
+>
+  <form [formGroup]="analysisForm" (ngSubmit)="saveAnalysis()" class="space-y-4">
+    <label class="ui-form-label">Título *<input formControlName="title" /></label>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <label class="ui-form-label"
+        >Período<input formControlName="period" placeholder="Ex.: 2027"
+      /></label>
+      <label class="ui-form-label"
+        >Status<select formControlName="status">
+          <option value="em_construcao">Em construção</option>
+          <option value="em_revisao">Em revisão</option>
+          <option value="concluida">Concluída</option>
+        </select></label
+      >
+    </div>
+    <label class="ui-form-label"
+      >Descrição<textarea rows="3" formControlName="description"></textarea>
+    </label>
+    @if (selectedType() === 'porter') {
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="ui-form-label">Setor<input formControlName="sector" /></label
+        ><label class="ui-form-label">Escopo<input formControlName="scope" /></label>
+      </div>
+    }
+    <fieldset class="rounded-xl border border-slate-200 p-4">
+      <legend class="px-1 text-sm font-semibold text-slate-700">Categorias personalizáveis</legend>
+      <p class="mb-3 text-xs text-slate-500">Renomeie, adicione ou remova categorias sem itens.</p>
+      <div class="space-y-2">
+        @for (section of sections(); track section.key) {
+          <div class="flex gap-2">
+            <input
+              class="section-input"
+              [value]="section.label"
+              [attr.aria-label]="'Nome da categoria ' + section.label"
+              (input)="updateSectionLabel(section.key, $any($event.target).value)"
+            />
+            <button
+              type="button"
+              class="ui-button-secondary"
+              [disabled]="$index === 0"
+              [attr.aria-label]="'Subir categoria ' + section.label"
+              (click)="moveSection(section.key, -1)"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              class="ui-button-secondary"
+              [disabled]="$index === sections().length - 1"
+              [attr.aria-label]="'Descer categoria ' + section.label"
+              (click)="moveSection(section.key, 1)"
+            >
+              ↓
+            </button>
+            <button
+              type="button"
+              class="ui-button-secondary"
+              [attr.aria-label]="'Remover categoria ' + section.label"
+              (click)="removeSection(section.key)"
+            >
+              <span appIcon="Trash2" class="h-4 w-4"></span>
+            </button>
+          </div>
+        }
+      </div>
+      <div class="mt-3 flex gap-2">
+        <input
+          class="section-input"
+          [formControl]="newSectionLabel"
+          aria-label="Nome da nova categoria"
+          placeholder="Nova categoria"
+          (keydown.enter)="$event.preventDefault(); addSection()"
+        />
+        <button type="button" class="ui-button-secondary" (click)="addSection()">Adicionar</button>
+      </div>
+    </fieldset>
+    <div class="flex justify-end gap-2">
+      <button type="button" class="ui-button-secondary" (click)="analysisOpen.set(false)">
+        Cancelar</button
+      ><button
+        type="submit"
+        class="ui-button-primary"
+        [disabled]="saving() || analysisForm.invalid"
+      >
+        {{ saving() ? 'Salvando...' : 'Salvar análise' }}
+      </button>
+    </div>
+  </form>
+</app-side-drawer>
+
+<app-side-drawer
+  [open]="entryOpen()"
+  [title]="editingEntry() ? 'Editar item' : 'Novo item'"
+  width="max-w-xl"
+  (closed)="entryOpen.set(false)"
+>
+  @if (entryAnalysis(); as analysis) {
+    <form [formGroup]="entryForm" (ngSubmit)="saveEntry()" class="space-y-4">
+      <label class="ui-form-label"
+        >Categoria *<select formControlName="section">
+          @for (section of analysis.sections; track section.key) {
+            <option [value]="section.key">{{ section.label }}</option>
+          }
+        </select></label
+      >
+      <label class="ui-form-label">Título *<input formControlName="title" /></label>
+      <label class="ui-form-label"
+        >Descrição<textarea rows="3" formControlName="description"></textarea>
+      </label>
+      @if (analysis.type === 'pestel') {
+        <div class="grid gap-3 sm:grid-cols-3">
+          <label class="ui-form-label"
+            >Impacto<input type="number" min="1" max="5" formControlName="impact"
+          /></label>
+          <label class="ui-form-label"
+            >Probabilidade<input type="number" min="1" max="5" formControlName="probability"
+          /></label>
+          <label class="ui-form-label"
+            >Relevância<input type="number" min="1" max="5" formControlName="relevance"
+          /></label>
+        </div>
+        <label class="ui-form-label"
+          >Observação<textarea rows="2" formControlName="observation"></textarea>
+        </label>
+      }
+      @if (analysis.type === 'porter') {
+        <label class="ui-form-label"
+          >Intensidade<select formControlName="intensity">
+            <option value="">Não definida</option>
+            <option value="fraca">Fraca</option>
+            <option value="moderada">Moderada</option>
+            <option value="forte">Forte</option>
+          </select></label
+        >
+        <label class="ui-form-label"
+          >Fatores principais<textarea rows="2" formControlName="key_factors"></textarea>
+        </label>
+        <label class="ui-form-label"
+          >Implicações<textarea rows="2" formControlName="implications"></textarea>
+        </label>
+      }
+      <div class="flex justify-end gap-2">
+        <button type="button" class="ui-button-secondary" (click)="entryOpen.set(false)">
+          Cancelar</button
+        ><button type="submit" class="ui-button-primary" [disabled]="saving() || entryForm.invalid">
+          {{ saving() ? 'Salvando...' : 'Salvar item' }}
+        </button>
+      </div>
+    </form>
+  }
+</app-side-drawer>

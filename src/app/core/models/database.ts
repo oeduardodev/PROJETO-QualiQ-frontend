@@ -98,6 +98,12 @@ export interface AppDatabase {
       dimension_classifications: TableDefinition<DimensionClassificationOption>;
       dimension_colors: TableDefinition<DimensionColorOption>;
       dimension_links: TableDefinition<DimensionLink>;
+      swot_analyses: TableDefinition<StrategicAnalysis>;
+      swot_items: TableDefinition<SwotItem>;
+      pestel_analyses: TableDefinition<StrategicAnalysis>;
+      pestel_items: TableDefinition<PestelItem>;
+      porter_analyses: TableDefinition<StrategicAnalysis>;
+      porter_forces: TableDefinition<PorterItem>;
       risks: TableDefinition<Risk, 'risk_score' | 'risk_level'>;
       risk_history: TableDefinition<RiskHistory>;
       risk_matrix_classifications: TableDefinition<RiskMatrixClassification>;
@@ -1003,6 +1009,68 @@ export interface DimensionVersion {
   label: string;
   created_by: string | null;
   created_at: string;
+}
+
+export type StrategicToolType = 'swot' | 'pestel' | 'porter';
+
+export interface StrategicToolSection {
+  key: string;
+  label: string;
+}
+
+export interface StrategicAnalysis {
+  id: string;
+  title: string;
+  period: string | null;
+  description: string | null;
+  status: string;
+  order_index: number | null;
+  sections: StrategicToolSection[];
+  sector?: string | null;
+  scope?: string | null;
+  valid_until?: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface SwotItem {
+  id: string;
+  analysis_id: string;
+  quadrant: string;
+  title: string;
+  description: string | null;
+  order_index: number | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface PestelItem {
+  id: string;
+  analysis_id: string;
+  dimension: string;
+  title: string;
+  description: string | null;
+  impact: number | null;
+  probability: number | null;
+  relevance: number | null;
+  observation: string | null;
+  order_index: number | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface PorterItem {
+  id: string;
+  analysis_id: string;
+  force: string;
+  title: string;
+  description: string | null;
+  intensity: string | null;
+  key_factors: string | null;
+  implications: string | null;
+  order_index: number | null;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 export interface Dimension {

@@ -151,12 +151,20 @@ export class AuthService {
     this.initialized = true;
     this.supabase.auth.onAuthStateChange((event, session) => {
       setTimeout(() => {
-        // Refreshing an access token does not change the signed-in user. Keep
-        // the current route and feature component mounted while the tab wakes up.
-        if (event === 'TOKEN_REFRESHED' && session && session.user.id === this.user()?.id) {
+        // Supabase can confirm the same session again when a browser tab regains
+        // focus. Updating an existing session must not remount the application.
+        if (
+          event !== 'SIGNED_OUT' &&
+          session &&
+          session.user.id === this.user()?.id &&
+          this.profile()?.id === session.user.id
+        ) {
           this.session.set(session);
           this.user.set(session.user);
-          void this.loadEstablishment(this.profile(), this.sessionRequestId).catch(() => undefined);
+          if (event !== 'INITIAL_SESSION')
+            void this.loadEstablishment(this.profile(), this.sessionRequestId).catch(
+              () => undefined,
+            );
           return;
         }
         void this.applySession(session);
@@ -241,15 +249,9 @@ export class AuthService {
     if (this.establishmentStatus() !== 'active') return false;
     if (module === 'profile') return true;
     if (module === 'dashboard') return true;
+    if (module === 'strategy_tools') return this.hasModuleAccess('strategy');
     if (
-      [
-        'helpdesk',
-        'strategy_tools',
-        'surveys',
-        'form_builder',
-        'education',
-        'custom_dashboards',
-      ].includes(module) &&
+      ['helpdesk', 'surveys', 'form_builder', 'education', 'custom_dashboards'].includes(module) &&
       !this.enabledAdditionalModules().includes(module)
     )
       return false;

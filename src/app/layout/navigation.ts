@@ -8,7 +8,8 @@ export interface NavLeaf {
 
 function moduleForRoute(route: string): string {
   if (route === 'dashboard') return 'dashboard';
-  if (route === 'valor' || route === 'dimensoes') return 'strategy';
+  if (route === 'valor' || route === 'dimensoes' || route === 'dimensoes/planejamento')
+    return 'strategy';
   if (route.startsWith('indicadores/')) return 'indicators';
   if (route.startsWith('processos/slas/')) return 'slas';
   if (route.startsWith('processos/')) return 'processes';
@@ -52,9 +53,17 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         id: 'dimensoes',
-        label: 'Dimensões',
+        label: 'Dimensões Estratégicas',
         icon: 'Layers',
-        leaves: [{ id: 'dimensoes', label: 'Dimensões', icon: 'Layers', route: 'dimensoes' }],
+        leaves: [
+          {
+            id: 'dimensoes/planejamento',
+            label: 'Planejamento',
+            icon: 'Compass',
+            route: 'dimensoes/planejamento',
+          },
+          { id: 'dimensoes', label: 'Dimensão', icon: 'Layers', route: 'dimensoes' },
+        ],
       },
     ],
   },
@@ -371,6 +380,8 @@ export const ROUTE_SUBTITLES: Record<string, string> = {
   perfil: 'Seus dados pessoais e preferências',
   valor: 'Avaliação estratégica de processos',
   dimensoes: 'Dimensões estratégicas com indicadores e planos vinculados ao SIPOC',
+  'dimensoes/planejamento':
+    'SWOT, 5 Forças de Porter e PESTEL com análises e resumos personalizáveis',
   'processos/gerenciamento': 'Cadastro, histórico e obsolescência de processos',
   'processos/sipoc':
     'Mapeamento de processos — Fornecedores, Entradas, Processo, Saídas e Clientes',

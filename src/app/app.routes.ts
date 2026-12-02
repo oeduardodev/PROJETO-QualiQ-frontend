@@ -33,6 +33,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'dimensoes/planejamento',
+    canActivate: [moduleAccessGuard],
+    data: { module: 'strategy' },
+    loadComponent: () =>
+      import('@features/strategy/planning/planning.component').then((m) => m.PlanningComponent),
+  },
+  {
     path: 'dimensoes',
     canActivate: [moduleAccessGuard],
     data: { module: 'strategy' },
