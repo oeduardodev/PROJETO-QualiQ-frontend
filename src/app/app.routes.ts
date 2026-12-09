@@ -49,6 +49,25 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'organograma/painel',
+    canActivate: [moduleAccessGuard],
+    canDeactivate: [(component: { leaveEditor: () => boolean }) => component.leaveEditor()],
+    data: { module: 'strategy', mode: 'panel' },
+    loadComponent: () =>
+      import('@features/strategy/organogram/organogram.component').then(
+        (m) => m.OrganogramComponent,
+      ),
+  },
+  {
+    path: 'organograma/historico',
+    canActivate: [moduleAccessGuard],
+    data: { module: 'strategy', mode: 'history' },
+    loadComponent: () =>
+      import('@features/strategy/organogram/organogram.component').then(
+        (m) => m.OrganogramComponent,
+      ),
+  },
+  {
     path: 'processos/gerenciamento',
     canActivate: [moduleAccessGuard],
     data: { module: 'processes', adminOnly: true },

@@ -1,0 +1,440 @@
+<div class="organogram-page space-y-5">
+  <div class="ui-page-header">
+    <div>
+      <h2 class="ui-page-title">{{ historyMode ? 'Histórico de Organogramas' : 'Organograma' }}</h2>
+      <p class="ui-page-subtitle">
+        {{
+          historyMode
+            ? 'Consulte versões anteriores e abra a estrutura de cada período.'
+            : 'Construa e visualize a estrutura institucional por cargo, equipe e área.'
+        }}
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2 print:hidden">
+      <a class="ui-button-secondary" routerLink="/organograma/painel">Painel</a>
+      <a class="ui-button-secondary" routerLink="/organograma/historico">Histórico</a>
+      @if (!historyMode && canManage() && !editing()) {
+        <button type="button" class="ui-button-primary" (click)="startNew()">
+          <span appIcon="Plus" class="h-4 w-4"></span> Novo organograma
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="ui-page-loading">
+      <span appIcon="LoaderCircle" class="ui-loading-spinner"></span>
+    </div>
+  } @else if (error()) {
+    <div class="ui-page-error">
+      <p>{{ error() }}</p>
+      <button type="button" class="mt-3 text-sm underline" (click)="load()">
+        Tentar novamente
+      </button>
+    </div>
+  } @else if (historyMode) {
+    <section class="ui-table-panel overflow-hidden">
+      <div class="border-b border-slate-200 px-5 py-4">
+        <h3 class="font-semibold text-slate-800">Versões salvas</h3>
+        <p class="text-sm text-slate-500">
+          {{ historyVersions().length }} versões em {{ latestVersions().length }} organogramas
+        </p>
+      </div>
+      @for (version of historyVersions(); track version.id) {
+        <div
+          class="flex flex-wrap items-center gap-4 border-b border-slate-100 px-5 py-4 last:border-0"
+        >
+          <span
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-xs font-bold text-teal-700"
+            >v{{ version.version_number }}</span
+          >
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <strong class="text-sm text-slate-800">{{ version.title }}</strong>
+              @if (latestVersions().includes(version)) {
+                <span
+                  class="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700"
+                  >Atual</span
+                >
+              }
+            </div>
+            <p class="text-xs text-slate-500">
+              {{ version.created_at | date: 'dd/MM/yyyy HH:mm' }} ·
+              {{ version.nodes.length }} cargos
+              @if (version.change_note) {
+                · {{ version.change_note }}
+              }
+            </p>
+          </div>
+          <a
+            class="ui-button-secondary"
+            [routerLink]="['/organograma/painel']"
+            [queryParams]="{ versao: version.id }"
+            >Visualizar</a
+          >
+        </div>
+      } @empty {
+        <div class="px-6 py-12 text-center text-sm text-slate-500">Nenhuma versão salva ainda.</div>
+      }
+    </section>
+  } @else {
+    @if (latestVersions().length > 1 && !editing()) {
+      <label class="chart-picker print:hidden">
+        <span>Organograma</span>
+        <select
+          [value]="selectedVersion()?.chart_id ?? ''"
+          (change)="selectChart($any($event.target).value)"
+        >
+          @for (version of latestVersions(); track version.chart_id) {
+            <option [value]="version.chart_id">
+              {{ version.title }} · v{{ version.version_number }}
+            </option>
+          }
+        </select>
+      </label>
+    }
+
+    @if (editing()) {
+      <section class="editor-panel print:hidden" [formGroup]="chartForm">
+        <div class="grid flex-1 gap-3 md:grid-cols-2">
+          <label class="ui-form-label"
+            >Título do organograma *
+            <input
+              formControlName="title"
+              maxlength="120"
+              placeholder="Ex.: Organograma institucional"
+            />
+          </label>
+          <label class="ui-form-label"
+            >Nota desta versão
+            <input
+              formControlName="change_note"
+              maxlength="500"
+              placeholder="Ex.: Reorganização das gerências"
+            />
+          </label>
+          <label class="ui-form-label md:col-span-2"
+            >Descrição
+            <textarea formControlName="description" rows="2" maxlength="1000"></textarea>
+          </label>
+        </div>
+        <div class="flex shrink-0 flex-wrap items-start gap-2">
+          <button type="button" class="ui-button-secondary" (click)="openNodeEditor()">
+            <span appIcon="Plus" class="h-4 w-4"></span> Adicionar cargo
+          </button>
+          <button
+            type="button"
+            class="ui-button-primary"
+            [disabled]="saving()"
+            (click)="saveChart()"
+          >
+            <span appIcon="Save" class="h-4 w-4"></span> Salvar versão
+          </button>
+          <button
+            type="button"
+            class="ui-button-secondary"
+            [disabled]="saving()"
+            (click)="cancelEdit()"
+          >
+            Cancelar
+          </button>
+        </div>
+      </section>
+    }
+
+    @if (selectedVersion() || editing()) {
+      <section class="chart-shell">
+        <header class="chart-header">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-lg font-semibold text-slate-800">
+                {{
+                  editing()
+                    ? chartForm.controls.title.value || 'Novo organograma'
+                    : selectedVersion()?.title
+                }}
+              </h3>
+              @if (isHistorical() && !editing()) {
+                <span
+                  class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700"
+                  >Versão anterior</span
+                >
+              }
+            </div>
+            <p class="text-xs text-slate-500">
+              @if (editing()) {
+                Em edição · alterações ainda não salvas
+              } @else {
+                Versão {{ selectedVersion()?.version_number }} ·
+                {{ selectedVersion()?.created_at | date: 'dd/MM/yyyy HH:mm' }}
+              }
+            </p>
+          </div>
+          <div class="chart-stats">
+            <div>
+              <strong>{{ peopleTotal() }}</strong
+              ><span>pessoas</span>
+            </div>
+            <div>
+              <strong>{{ displayNodes().length }}</strong
+              ><span>cargos</span>
+            </div>
+            <div>
+              <strong>{{ vacancyTotal() }}</strong
+              ><span>vagas</span>
+            </div>
+            <div>
+              <strong>{{ departmentTotal() }}</strong
+              ><span>áreas</span>
+            </div>
+          </div>
+        </header>
+
+        <div class="chart-toolbar print:hidden">
+          <label class="search-box"
+            ><span appIcon="Search" class="h-4 w-4"></span
+            ><input
+              type="search"
+              [value]="search()"
+              (input)="updateSearch($any($event.target).value)"
+              placeholder="Buscar pessoa, cargo ou área"
+              aria-label="Buscar no organograma"
+          /></label>
+          <button type="button" class="ui-button-secondary" (click)="expandAll()">
+            Expandir tudo
+          </button>
+          <button type="button" class="ui-button-secondary" (click)="collapseAll()">
+            Recolher tudo
+          </button>
+          <span class="pan-hint">Arraste para mover o organograma</span>
+          <div class="flex-1"></div>
+          @if (canManage() && !editing()) {
+            <button type="button" class="ui-button-secondary" (click)="startEdit()">
+              {{ isHistorical() ? 'Criar versão a partir desta' : 'Editar organograma' }}
+            </button>
+          }
+          @if (isHistorical() && !editing()) {
+            <a
+              class="ui-button-secondary"
+              [routerLink]="['/organograma/painel']"
+              [queryParams]="{ versao: currentVersion()?.id }"
+              >Ver versão atual</a
+            >
+          }
+          <button type="button" class="ui-button-secondary" (click)="print()">
+            <span appIcon="Printer" class="h-4 w-4"></span> Imprimir
+          </button>
+          <button
+            type="button"
+            class="zoom-button flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-lg text-slate-700"
+            (click)="changeZoom(-0.1)"
+            aria-label="Diminuir zoom"
+          >
+            −
+          </button>
+          <span class="min-w-11 text-center text-xs text-slate-500"
+            >{{ zoom() * 100 | number: '1.0-0' }}%</span
+          >
+          <button
+            type="button"
+            class="zoom-button flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-lg text-slate-700"
+            (click)="changeZoom(0.1)"
+            aria-label="Aumentar zoom"
+          >
+            +
+          </button>
+        </div>
+
+        <div
+          #canvas
+          class="chart-canvas"
+          [class.canvas-panning]="panning()"
+          (pointerdown)="startCanvasPan($event, canvas)"
+          (pointermove)="moveCanvasPan($event, canvas)"
+          (pointerup)="endCanvasPan($event, canvas)"
+          (pointercancel)="endCanvasPan($event, canvas)"
+          (pointerleave)="endCanvasPan($event, canvas)"
+        >
+          @if (tree().length) {
+            <div class="tree-scale" [style.zoom]="zoom()">
+              <ul class="org-tree">
+                @for (root of tree(); track root.node.id) {
+                  <ng-container *ngTemplateOutlet="branchTemplate; context: { $implicit: root }" />
+                }
+              </ul>
+            </div>
+          } @else {
+            <div class="canvas-empty">
+              <span appIcon="Network" class="mx-auto h-9 w-9 text-teal-500"></span>
+              <p>
+                {{
+                  search()
+                    ? 'Nenhum cargo corresponde à busca.'
+                    : 'Comece adicionando o primeiro cargo da estrutura.'
+                }}
+              </p>
+              @if (editing() && !search()) {
+                <button type="button" class="ui-button-primary" (click)="openRootNodeEditor()">
+                  Adicionar cargo
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </section>
+      @if (selectedNode(); as node) {
+        <section class="selected-panel print:hidden">
+          <div>
+            <strong>{{ node.position }}</strong>
+            <p>
+              {{ node.person_name || 'Sem pessoa designada' }} · {{ node.department || 'Sem área' }}
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            @if (editing()) {
+              <button
+                type="button"
+                class="ui-button-secondary"
+                (click)="openNodeEditor(undefined, node.id)"
+              >
+                Adicionar subordinado
+              </button>
+              <button type="button" class="ui-button-secondary" (click)="openNodeEditor(node)">
+                Editar
+              </button>
+              <button type="button" class="ui-action-danger" (click)="deleteNode(node)">
+                Excluir
+              </button>
+            }
+            <button type="button" class="ui-button-secondary" (click)="selectedNodeId.set(null)">
+              Fechar
+            </button>
+          </div>
+        </section>
+      }
+    } @else {
+      <div class="empty-state">
+        <span appIcon="Network" class="mx-auto h-12 w-12 text-teal-500"></span>
+        <h3>Nenhum organograma cadastrado</h3>
+        <p>Cadastre cargos e vínculos hierárquicos para visualizar a estrutura aqui.</p>
+        @if (canManage()) {
+          <button type="button" class="ui-button-primary" (click)="startNew()">
+            Criar organograma
+          </button>
+        }
+      </div>
+    }
+  }
+</div>
+
+<ng-template #branchTemplate let-branch>
+  <li>
+    <div
+      class="node-card"
+      [class.node-selected]="selectedNodeId() === branch.node.id"
+      [style.--node-color]="branch.node.color"
+    >
+      <button
+        type="button"
+        class="node-content"
+        (click)="selectNode(branch.node.id)"
+        [attr.aria-label]="'Ver ' + branch.node.position"
+      >
+        <span class="node-position">{{ branch.node.position }}</span>
+        <strong>{{ branch.node.person_name || 'Cargo sem titular' }}</strong>
+        <span class="node-department">{{ branch.node.department || 'Área não informada' }}</span>
+        <span class="node-counts"
+          >{{ branch.node.headcount }} pessoas · {{ branch.node.vacancies }} vagas</span
+        >
+      </button>
+      @if (branch.children.length) {
+        <button
+          type="button"
+          class="collapse-button print:hidden"
+          (click)="toggleNodeCollapse(branch.node.id)"
+          [attr.aria-label]="
+            collapsed().has(branch.node.id) ? 'Expandir subordinados' : 'Recolher subordinados'
+          "
+        >
+          {{ collapsed().has(branch.node.id) ? '+' : '−' }}
+        </button>
+      }
+    </div>
+    @if (branch.children.length && !collapsed().has(branch.node.id)) {
+      <ul>
+        @for (child of branch.children; track child.node.id) {
+          <ng-container *ngTemplateOutlet="branchTemplate; context: { $implicit: child }" />
+        }
+      </ul>
+    }
+  </li>
+</ng-template>
+
+<app-side-drawer
+  [open]="nodeEditorOpen()"
+  [title]="editingNodeId() ? 'Editar cargo' : 'Adicionar cargo'"
+  width="max-w-lg"
+  (closed)="nodeEditorOpen.set(false)"
+>
+  <form [formGroup]="nodeForm" (ngSubmit)="saveNode()" class="space-y-4">
+    <label class="ui-form-label"
+      >Cargo *<input
+        formControlName="position"
+        maxlength="120"
+        placeholder="Ex.: Diretoria de Operações"
+    /></label>
+    <label class="ui-form-label"
+      >Pessoa responsável<input
+        formControlName="person_name"
+        maxlength="120"
+        placeholder="Opcional"
+    /></label>
+    <label class="ui-form-label"
+      >Área ou setor<input
+        formControlName="department"
+        maxlength="120"
+        placeholder="Ex.: Operações"
+    /></label>
+    <label class="ui-form-label"
+      >Subordinado a
+      <select formControlName="parent_id">
+        <option value="">Nível principal</option>
+        @for (parent of availableParents(); track parent.id) {
+          <option [value]="parent.id">
+            {{ parent.position }}{{ parent.person_name ? ' · ' + parent.person_name : '' }}
+          </option>
+        }
+      </select>
+    </label>
+    <div class="grid grid-cols-2 gap-3">
+      <label class="ui-form-label"
+        >Pessoas<input formControlName="headcount" type="number" min="0" max="99999"
+      /></label>
+      <label class="ui-form-label"
+        >Vagas<input formControlName="vacancies" type="number" min="0" max="99999"
+      /></label>
+    </div>
+    <fieldset>
+      <legend class="mb-2 text-sm font-medium text-slate-700">Cor da área</legend>
+      <div class="flex gap-2">
+        @for (color of colors; track color) {
+          <button
+            type="button"
+            class="color-swatch"
+            [style.background]="color"
+            [class.color-active]="nodeForm.controls.color.value === color"
+            [attr.aria-label]="'Selecionar cor ' + color"
+            [attr.aria-pressed]="nodeForm.controls.color.value === color"
+            (click)="nodeForm.controls.color.setValue(color)"
+          ></button>
+        }
+      </div>
+    </fieldset>
+    <div class="flex justify-end gap-2 border-t border-slate-200 pt-4">
+      <button type="button" class="ui-button-secondary" (click)="nodeEditorOpen.set(false)">
+        Cancelar
+      </button>
+      <button type="submit" class="ui-button-primary">Salvar cargo</button>
+    </div>
+  </form>
+</app-side-drawer>

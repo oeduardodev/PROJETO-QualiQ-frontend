@@ -7,6 +7,7 @@ import type {
 } from '@features/audits/audit.models';
 import type { DocumentContent } from './document-content';
 import type { MetricsDashboard } from '@features/metrics/metrics.models';
+import type { OrganogramVersion } from '@features/strategy/organogram/organogram.models';
 import type {
   BuiltForm,
   BuiltFormResponse,
@@ -51,6 +52,7 @@ export interface AppDatabase {
       system_settings: TableDefinition<SystemSettings>;
       dashboard_posts: TableDefinition<DashboardPost>;
       metrics_dashboards: TableDefinition<MetricsDashboard>;
+      organization_chart_versions: TableDefinition<OrganogramVersion>;
       strategic_identity: TableDefinition<DashboardIdentity>;
       establishments: TableDefinition<Establishment>;
       establishment_modules: TableDefinition<EstablishmentModule>;

@@ -47,6 +47,7 @@ const pageModules: Record<string, string> = {
   metricas: 'custom_dashboards',
   valor: 'strategy',
   dimensoes: 'strategy',
+  'organograma/painel': 'strategy',
   'indicadores/painel': 'indicators',
   'indicadores/alimentacao': 'indicators',
   'indicadores/cadastro': 'indicators',

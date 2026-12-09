@@ -8,7 +8,12 @@ export interface NavLeaf {
 
 function moduleForRoute(route: string): string {
   if (route === 'dashboard') return 'dashboard';
-  if (route === 'valor' || route === 'dimensoes' || route === 'dimensoes/planejamento')
+  if (
+    route === 'valor' ||
+    route === 'dimensoes' ||
+    route === 'dimensoes/planejamento' ||
+    route.startsWith('organograma/')
+  )
     return 'strategy';
   if (route.startsWith('indicadores/')) return 'indicators';
   if (route.startsWith('processos/slas/')) return 'slas';
@@ -63,6 +68,25 @@ export const NAV_GROUPS: NavGroup[] = [
             route: 'dimensoes/planejamento',
           },
           { id: 'dimensoes', label: 'Dimensão', icon: 'Layers', route: 'dimensoes' },
+        ],
+      },
+      {
+        id: 'organograma',
+        label: 'Organograma',
+        icon: 'Network',
+        leaves: [
+          {
+            id: 'organograma/painel',
+            label: 'Painel de Organograma',
+            icon: 'Network',
+            route: 'organograma/painel',
+          },
+          {
+            id: 'organograma/historico',
+            label: 'Histórico de Organogramas',
+            icon: 'Clock3',
+            route: 'organograma/historico',
+          },
         ],
       },
     ],
@@ -382,6 +406,8 @@ export const ROUTE_SUBTITLES: Record<string, string> = {
   dimensoes: 'Dimensões estratégicas com indicadores e planos vinculados ao SIPOC',
   'dimensoes/planejamento':
     'SWOT, 5 Forças de Porter e PESTEL com análises e resumos personalizáveis',
+  'organograma/painel': 'Construção e visualização da estrutura organizacional',
+  'organograma/historico': 'Versões anteriores dos organogramas institucionais',
   'processos/gerenciamento': 'Cadastro, histórico e obsolescência de processos',
   'processos/sipoc':
     'Mapeamento de processos — Fornecedores, Entradas, Processo, Saídas e Clientes',

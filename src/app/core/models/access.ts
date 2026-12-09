@@ -10,6 +10,7 @@ export const ACCESS_PAGES: AccessPage[] = [
   { key: 'metricas', label: 'Métricas', module: 'custom_dashboards' },
   { key: 'valor', label: 'Matriz de Valor', module: 'strategy' },
   { key: 'dimensoes', label: 'Dimensões', module: 'strategy' },
+  { key: 'organograma/painel', label: 'Organograma', module: 'strategy' },
   { key: 'indicadores/painel', label: 'Painel de Indicadores', module: 'indicators' },
   { key: 'indicadores/alimentacao', label: 'Alimentação e Análise Crítica', module: 'indicators' },
   { key: 'indicadores/cadastro', label: 'Ficha do Indicador', module: 'indicators' },

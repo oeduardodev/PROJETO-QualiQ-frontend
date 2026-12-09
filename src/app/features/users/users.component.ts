@@ -231,6 +231,7 @@ export class UsersComponent {
     },
     valor: { icon: 'Grid3X3', description: 'Permite criar e modificar a matriz de valor.' },
     dimensoes: { icon: 'ChartLine', description: 'Permite gerenciar dimensões estratégicas.' },
+    'organograma/painel': { icon: 'Network', description: 'Permite criar e editar organogramas.' },
     'indicadores/painel': { icon: 'Gauge', description: 'Permite editar o painel de indicadores.' },
     'indicadores/alimentacao': {
       icon: 'Activity',

@@ -33,6 +33,7 @@ const adminPages = [
   'dashboard',
   'valor',
   'dimensoes',
+  'organograma/painel',
   'indicadores/painel',
   'indicadores/alimentacao',
   'indicadores/cadastro',
